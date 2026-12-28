@@ -1,0 +1,40 @@
+{
+    "name": "allanninal/payoutproof",
+    "description": "WooCommerce payout reconciliation — turns processor payouts into journal entries that balance to the cent against the bank deposit.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "Allan Ninal",
+            "homepage": "https://allanninal.dev",
+            "email": "landix.ninal@gmail.com"
+        }
+    ],
+    "require": {
+        "php": ">=8.1",
+        "freemius/wordpress-sdk": "^2.13"
+    },
+    "scripts": {
+        "test": "@php vendor/bin/phpunit",
+        "test:legacy": "for t in tests/test-identity-math.php tests/test-csv-export.php tests/test-manual-adapter.php; do php \"$t\" | tee /dev/stderr | grep -q \"^PASSED\" || { echo \"$t printed no PASSED line — it failed, or it never ran\" >&2; exit 1; }; done",
+        "coverage": "XDEBUG_MODE=coverage php -d zend_extension=xdebug vendor/bin/phpunit --coverage-text --coverage-html build/coverage --coverage-clover build/coverage/clover.xml",
+        "lint": "find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "require-dev": {
+        "freemius/php-sdk": "^1.1",
+        "phpunit/phpunit": "^11.5"
+    },
+    "support": {
+        "email": "landix.ninal@gmail.com",
+        "issues": "https://github.com/allanninal/payoutproof/issues"
+    },
+    "scripts-descriptions": {
+        "test": "Unit suite against WordPress doubles. Fast enough to run on save.",
+        "test:legacy": "The original standalone harnesses, kept because they run with no dependencies at all. Asserted on the PASSED line rather than the exit code: these files load plugin code that exits when ABSPATH is undefined, and a bare exit is exit(0) — so a harness that never ran reports success.",
+        "coverage": "Unit suite with a coverage report in build/coverage.",
+        "lint": "php -l over every file that ships."
+    }
+}

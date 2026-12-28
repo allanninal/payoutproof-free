@@ -1,0 +1,161 @@
+/*
+ * Payoutproof admin styles.
+ *
+ * A real stylesheet rather than an inline <style> block, because the plugin
+ * directory requires it: inline CSS cannot be cached, deduplicated, or
+ * dequeued by a site that wants to restyle the screen. Enqueued only on
+ * Payoutproof's own page.
+ *
+ * It also ends a whole class of bug. This lived in a single-quoted PHP string,
+ * where an apostrophe in a comment was a parse error that took the plugin down
+ * — which happened, over the word "chart's".
+ */
+
+.ll-wrap{--ll-ink:#1f2933;--ll-soft:#5b6670;--ll-faint:#8a939c;
+	--ll-line:#e3e6e9;--ll-line-soft:#eef0f2;--ll-surface:#fff;--ll-sunk:#f7f8f9;
+	--ll-ok-bg:#e9f4ed;--ll-ok-fg:#1c5c39;--ll-ok-line:#c3e0cf;
+	--ll-info-bg:#e9f1fa;--ll-info-fg:#1d4f7c;--ll-info-line:#c4d9ef;
+	--ll-bad-bg:#fcecea;--ll-bad-fg:#8d2b21;--ll-bad-line:#f0cac4;
+	--ll-warn-bg:#fdf3e2;--ll-warn-fg:#7a5418;--ll-warn-line:#ecd9b4;
+	color:var(--ll-ink);max-width:1080px}
+
+/* summary ------------------------------------------------------- */
+.ll-summary{display:flex;flex-wrap:wrap;gap:0;background:var(--ll-surface);
+	border:1px solid var(--ll-line);border-radius:6px;margin:18px 0 22px;overflow:hidden}
+.ll-stat{flex:1 1 150px;padding:14px 18px;border-right:1px solid var(--ll-line-soft)}
+.ll-stat:last-child{border-right:0}
+.ll-stat-k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ll-faint);margin:0 0 5px}
+.ll-stat-v{font-size:21px;font-weight:600;line-height:1.1;margin:0;
+	font-variant-numeric:tabular-nums;color:var(--ll-ink)}
+.ll-stat-v small{font-size:12px;font-weight:400;color:var(--ll-faint);margin-left:3px}
+.ll-stat.is-bad .ll-stat-v{color:var(--ll-bad-fg)}
+
+/* gateway card -------------------------------------------------- */
+.ll-card{background:var(--ll-surface);border:1px solid var(--ll-line);
+	border-radius:6px;margin:0 0 20px;overflow:hidden}
+.ll-card-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+	padding:13px 18px;border-bottom:1px solid var(--ll-line-soft);background:var(--ll-sunk)}
+.ll-card-hd h2{margin:0;font-size:14px;font-weight:600;color:var(--ll-ink)}
+.ll-acct{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;
+	color:var(--ll-faint);background:transparent}
+.ll-mode{font-size:10px;font-weight:600;letter-spacing:.07em;padding:2px 7px;border-radius:3px}
+.ll-mode-live{background:var(--ll-ok-bg);color:var(--ll-ok-fg)}
+.ll-mode-test{background:var(--ll-warn-bg);color:var(--ll-warn-fg)}
+.ll-card-total{margin-left:auto;font-size:13px;color:var(--ll-soft);font-variant-numeric:tabular-nums}
+.ll-card-total b{color:var(--ll-ink);font-weight:600}
+/* Muted = the chrome recedes. The journal table keeps full contrast:
+   a figure that is harder to read is not a figure that matters less. */
+.ll-card--quiet{border-color:var(--ll-line-soft)}
+.ll-card--quiet .ll-card-hd{background:transparent}
+.ll-card--quiet .ll-card-hd h2{color:var(--ll-soft);font-weight:500}
+.ll-quiet-tag{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+	color:var(--ll-faint);border:1px solid var(--ll-line);padding:2px 7px;border-radius:3px}
+.ll-quiet-why{margin:0;padding:12px 18px 0;font-size:12.5px;color:var(--ll-soft);max-width:70ch}
+
+/* payout table --------------------------------------------------- */
+table.ll-rows{width:100%;border-collapse:collapse;font-size:13px}
+table.ll-rows th{text-align:left;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
+	color:var(--ll-faint);font-weight:600;padding:9px 18px;border-bottom:1px solid var(--ll-line-soft)}
+table.ll-rows td{padding:11px 18px;border-bottom:1px solid var(--ll-line-soft);vertical-align:middle}
+table.ll-rows tr:last-child td{border-bottom:0}
+table.ll-rows tbody tr:hover{background:var(--ll-sunk)}
+.ll-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ll-amt{font-size:14px;font-weight:600}
+.ll-id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--ll-soft)}
+.ll-when{white-space:nowrap}
+.ll-when i{display:block;font-style:normal;font-size:11px;color:var(--ll-faint);margin-top:1px}
+
+/* state ---------------------------------------------------------- */
+.ll-pill{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;
+	border-radius:11px;white-space:nowrap;border:1px solid}
+.ll-ok{background:var(--ll-ok-bg);color:var(--ll-ok-fg);border-color:var(--ll-ok-line)}
+.ll-info{background:var(--ll-info-bg);color:var(--ll-info-fg);border-color:var(--ll-info-line)}
+.ll-bad{background:var(--ll-bad-bg);color:var(--ll-bad-fg);border-color:var(--ll-bad-line)}
+
+/* payout list ----------------------------------------------------- */
+.ll-list{--ll-grid:112px minmax(190px,1fr) 118px 130px 80px}
+.ll-head,.ll-row>summary{display:grid;grid-template-columns:var(--ll-grid);
+	gap:14px;align-items:center;padding:10px 18px}
+.ll-head{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
+	color:var(--ll-faint);font-weight:600;border-bottom:1px solid var(--ll-line-soft)}
+.ll-row{border-bottom:1px solid var(--ll-line-soft)}
+.ll-row:last-child{border-bottom:0}
+.ll-row>summary{cursor:pointer;list-style:none;font-size:13px}
+.ll-row>summary::-webkit-details-marker{display:none}
+.ll-row>summary:hover{background:var(--ll-sunk)}
+.ll-toggle{color:#2271b1;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;justify-self:end}
+.ll-toggle::before{content:"▸";font-size:10px;color:var(--ll-faint);transition:transform .12s}
+.ll-row[open]>summary{background:var(--ll-sunk)}
+.ll-row[open] .ll-toggle::before{transform:rotate(90deg)}
+.ll-panel{padding:4px 18px 18px;background:var(--ll-sunk);
+	border-top:1px solid var(--ll-line-soft)}
+.ll-note{margin:14px 0 6px;font-size:12.5px;line-height:1.6;color:var(--ll-soft);
+	max-width:78ch;border-left:2px solid var(--ll-info-line);padding-left:12px}
+@media (max-width:900px){
+	.ll-list{--ll-grid:100px 1fr 100px}
+	.ll-head span:nth-child(4),.ll-head span:nth-child(5){display:none}
+	.ll-row>summary>span:nth-child(4){grid-column:2;justify-self:start}
+	.ll-row>summary>span:nth-child(5){display:none}
+}
+
+/* journal -------------------------------------------------------- */
+.ll-details summary{cursor:pointer;color:#2271b1;font-size:12.5px;
+	list-style:none;display:inline-flex;align-items:center;gap:5px;padding:2px 0}
+.ll-details summary::-webkit-details-marker{display:none}
+.ll-details summary::before{content:"▸";font-size:10px;color:var(--ll-faint);transition:transform .12s}
+.ll-details[open] summary::before{transform:rotate(90deg)}
+.ll-je{width:100%;border-collapse:collapse;margin:10px 0 4px;background:var(--ll-surface);
+	border:1px solid var(--ll-line-soft);border-radius:5px;overflow:hidden}
+.ll-je th{text-align:left;font-size:10px;letter-spacing:.06em;text-transform:uppercase;
+	color:var(--ll-faint);font-weight:600;padding:7px 12px;border-bottom:1px solid var(--ll-line-soft)}
+.ll-je td{padding:7px 12px;border-bottom:1px solid var(--ll-line-soft);font-size:12.5px}
+.ll-je tr:last-child td{border-bottom:0}
+.ll-je .ll-total td{font-weight:600;background:#eef1f3;border-top:1px solid var(--ll-line)}
+.ll-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;
+	color:var(--ll-faint);margin-left:6px}
+.ll-src{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--ll-faint)}
+
+/* chart of accounts ----------------------------------------------- */
+.ll-chart{--ll-chart-grid:minmax(180px,1fr) 110px 110px}
+/* The connection list reuses the row styling above but not the
+   columns: an account id is far wider than an account code, and
+   at 110px it was clipped under the mode pill. */
+.ll-conn{--ll-chart-grid:minmax(160px,1fr) minmax(190px,auto) 64px}
+.ll-conn .ll-acct{overflow-wrap:anywhere}
+.ll-conn-note{margin:-6px 0 9px;padding:0 18px;font-size:12.5px;color:var(--ll-faint)}
+.ll-chart-hd,.ll-chart-row{display:grid;grid-template-columns:var(--ll-chart-grid);
+	gap:16px;align-items:center;padding:9px 18px}
+.ll-chart-hd{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
+	color:var(--ll-faint);font-weight:600;border-bottom:1px solid var(--ll-line-soft);background:var(--ll-sunk)}
+.ll-chart-row{border-bottom:1px solid var(--ll-line-soft)}
+.ll-chart-row:last-child{border-bottom:0}
+.ll-chart-row:hover{background:var(--ll-sunk)}
+.ll-chart-row label{font-size:13px;font-weight:500}
+.ll-chart-row input{width:100%;max-width:92px;font-variant-numeric:tabular-nums;
+	font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.ll-bal{font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;
+	justify-self:start;border:1px solid}
+.ll-bal-debit{background:var(--ll-info-bg);color:var(--ll-info-fg);border-color:var(--ll-info-line)}
+.ll-bal-credit{background:var(--ll-ok-bg);color:var(--ll-ok-fg);border-color:var(--ll-ok-line)}
+
+/* chrome --------------------------------------------------------- */
+.ll-lede{max-width:66ch;color:var(--ll-soft);font-size:13.5px;line-height:1.6;margin:14px 0 18px}
+.ll-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}
+.ll-inline{display:inline-flex;gap:8px;align-items:center;margin:0}
+.ll-months{margin:0 0 18px;display:flex;gap:8px;align-items:center}
+.ll-keyrow{display:flex;align-items:center;gap:10px;margin:0 0 6px}
+.ll-keyrow code{font-size:13px;background:var(--ll-sunk);padding:5px 9px;border-radius:4px}
+.ll-empty{padding:26px 18px;text-align:center;color:var(--ll-faint);font-size:13px}
+
+/* Free edition: one line naming the paid edition, never a disabled control. */
+.ll-upsell{margin:14px 0 0;font-size:12px;color:#646970;max-width:720px}
+
+/* Orders behind a journal ---------------------------------------- */
+.ll-orders-hd{margin:16px 0 6px;font-size:12px;font-weight:600;color:var(--ll-soft)}
+.ll-orders{width:100%;border-collapse:collapse;font-size:12.5px}
+.ll-orders th,.ll-orders td{text-align:left;padding:5px 10px;border-bottom:1px solid var(--ll-line-soft)}
+.ll-orders .ll-num{text-align:right;font-variant-numeric:tabular-nums}
+.ll-orders code{font-size:11.5px;background:none;padding:0}
+.ll-orphan{color:var(--ll-faint)}
+.ll-check{color:#8a6100}
+.ll-orders-note{margin:6px 0 0;font-size:12px;color:var(--ll-faint)}
