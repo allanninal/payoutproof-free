@@ -4,7 +4,7 @@ Tags: woocommerce, accounting, stripe, paypal, reconciliation
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.5.0
+Stable tag: 0.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -170,6 +170,10 @@ No. Payoutproof runs entirely inside your WordPress installation and talks only 
 Yes to both. A store part-migrated from Stripe to WooPayments has both, and each is reconciled separately because each settles into its own bank line.
 
 == Changelog ==
+
+= 0.5.1 =
+* Fixed: on a store with automatic payouts, the month's journal and audit CSV no longer also include the "Settlement activity" entry. It carried the same sales, fees and refunds as the payouts, so importing the file booked them twice. If you imported an export from an automatic-payout store before this version, check that month for a duplicated Settlement activity entry and reverse it. Manual-payout stores and PayPal are unchanged.
+* Changed: a month with both automatic and manual payouts on one gateway is no longer exported. It says why, and the Payouts and Period activity tabs still show both.
 
 = 0.5.0 =
 * Added: a free edition. Every payout reconciled, the journal entry behind it, the period activity, your chart of accounts and gateway detection, with no trial or licence needed. It only reads your payment provider. It is published on GitHub and updates from there.
