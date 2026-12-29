@@ -3,7 +3,7 @@
 /**
  * Plugin Name:       Payoutproof Reconciliation for WooCommerce
  * Description:       Turns payment-processor payouts into accounting journal entries that balance to the cent against the bank deposit.
- * Version:           0.5.2
+ * Version:           0.5.3
  * Plugin URI:        https://www.allanninal.dev/payoutproof/
  * Author:            Allan Ninal
  * Author URI:        https://allanninal.dev
@@ -41,7 +41,7 @@ if ( defined( 'PAYOUTPROOF_VERSION' ) ) {
     }
     return;
 }
-define( 'PAYOUTPROOF_VERSION', '0.5.2' );
+define( 'PAYOUTPROOF_VERSION', '0.5.3' );
 define( 'PAYOUTPROOF_FILE', __FILE__ );
 define( 'PAYOUTPROOF_PATH', plugin_dir_path( __FILE__ ) );
 /**
@@ -159,6 +159,7 @@ require_once PAYOUTPROOF_PATH . 'includes/reconcile/class-invariants.php';
 require_once PAYOUTPROOF_PATH . 'includes/reconcile/class-journal-builder.php';
 require_once PAYOUTPROOF_PATH . 'includes/reconcile/class-order-match.php';
 require_once PAYOUTPROOF_PATH . 'includes/reconcile/class-order-resolver.php';
+require_once PAYOUTPROOF_PATH . 'includes/reconcile/class-tax-split.php';
 require_once PAYOUTPROOF_PATH . 'includes/reconcile/class-reconciler.php';
 require_once PAYOUTPROOF_PATH . 'includes/admin/class-admin.php';
 add_action( 'plugins_loaded', function () {

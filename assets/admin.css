@@ -159,3 +159,4 @@ table.ll-rows tbody tr:hover{background:var(--ll-sunk)}
 .ll-orphan{color:var(--ll-faint)}
 .ll-check{color:#8a6100}
 .ll-orders-note{margin:6px 0 0;font-size:12px;color:var(--ll-faint)}
+.ll-tax-note{color:#8a6100}

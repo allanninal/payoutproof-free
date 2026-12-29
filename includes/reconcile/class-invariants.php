@@ -1,6 +1,6 @@
 <?php
 /**
- * The three assertions that gate every emitted journal entry.
+ * The assertions that gate every emitted journal entry.
  *
  * A payout failing any of these is parked with a diagnostic, never emitted
  * as "close enough". The entire value of the product is that its output is
@@ -63,6 +63,49 @@ class Payoutproof_Invariants {
 			$bank_line,
 			$payout_amount
 		);
+
+		return false;
+	}
+
+	/**
+	 * (5) Separating sales tax only moves money between two lines of the same
+	 * entry: no row gives up more than it holds, or in the other direction,
+	 * and the tax lines add up to exactly what the rows gave up. (4), the
+	 * unmapped types, is checked by the reconciler.
+	 *
+	 * @param array<int,array<string,mixed>> $transactions
+	 * @param array<int,array<string,mixed>> $lines
+	 */
+	public function tax_split( array $transactions, array $lines ): bool {
+		$expected = 0;
+		$posted   = 0;
+
+		foreach ( $transactions as $txn ) {
+			$tax    = (int) ( $txn['pp_tax'] ?? 0 );
+			$amount = (int) ( $txn['amount'] ?? 0 );
+
+			if ( 0 !== $tax && ( abs( $tax ) > abs( $amount ) || ( $tax > 0 ) !== ( $amount > 0 ) ) ) {
+				$this->failures[] = sprintf( '(5) tax %d does not fit a transaction of %d', $tax, $amount );
+
+				return false;
+			}
+
+			$expected += $tax;
+		}
+
+		// A type the merchant coded as sales tax has its own line; only the
+		// lines split out of sales and refunds are counted here.
+		foreach ( $lines as $line ) {
+			if ( ! empty( $line['split'] ) ) {
+				$posted += (int) $line['credit'] - (int) $line['debit'];
+			}
+		}
+
+		if ( $posted === $expected ) {
+			return true;
+		}
+
+		$this->failures[] = sprintf( '(5) tax lines post %d, the transactions hold %d', $posted, $expected );
 
 		return false;
 	}

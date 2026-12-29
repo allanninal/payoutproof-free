@@ -102,6 +102,14 @@ class Payoutproof_Reconciler {
 		// wins over whatever the family default would have said.
 		$map       = $overrides->applied_to( ( new Payoutproof_Classifier() )->map_for( $txns ) );
 		$builder   = new Payoutproof_Journal_Builder( $map );
+		$currency  = (string) ( $payout['currency'] ?? 'usd' );
+
+		// Which order each sale, refund and dispute came from, and the sales
+		// tax on it. Before the journal is built, because the tax is a line.
+		$resolver = new Payoutproof_Order_Resolver();
+		$resolver->prime( $this->order_bearing( $txns, $map ) );
+
+		[ $txns, $orders ] = $this->separate_tax( $resolver, $txns, $map, $currency );
 
 		$je = $automatic ? $builder->build( $txns, $amount ) : $builder->build_transfer( $amount );
 
@@ -109,6 +117,7 @@ class Payoutproof_Reconciler {
 		$inv->sum_matches_payout( $je['sum_net'], $amount );
 		$inv->balanced( $je['debits'], $je['credits'] );
 		$inv->bank_line_matches( (int) ( $je['lines'][0]['debit'] ?? 0 ), $amount );
+		$inv->tax_split( $txns, $je['lines'] );
 
 		$failures = $inv->failures();
 		$overrides->remember( $je['unmapped'] );
@@ -117,16 +126,13 @@ class Payoutproof_Reconciler {
 			$failures[] = '(4) unmapped transaction types: ' . implode( ', ', $je['unmapped'] );
 		}
 
-		// Which order each sale, refund and dispute came from. It describes the
-		// payout and never decides it: an unmatched row does not park anything.
-		$resolver = new Payoutproof_Order_Resolver();
-		$resolver->prime( $this->order_bearing( $txns, $map ) );
-
+		// Matching never decides whether a payout posts: an unmatched row does
+		// not park anything, it only leaves its tax where it was.
 		$result = array(
 			'kind'      => 'payout',
 			'payout_id' => $id,
 			'date'      => gmdate( 'Y-m-d', (int) ( $payout['arrival_date'] ?? $payout['created'] ?? time() ) ),
-			'currency'  => (string) ( $payout['currency'] ?? 'usd' ),
+			'currency'  => $currency,
 			'amount'    => $amount,
 			'lines'     => $je['lines'],
 			'debits'    => $je['debits'],
@@ -136,7 +142,8 @@ class Payoutproof_Reconciler {
 			'transfer'  => ! $automatic,
 			'ok'        => empty( $failures ),
 			'failures'  => $failures,
-			'orders'    => $this->match_orders( $resolver, $this->order_bearing( $txns, $map ), $map ),
+			'orders'    => $orders,
+			'tax_unseparated' => $this->unseparated( $orders ),
 		);
 
 		// Only cache a clean result. A failure is usually transient — a
@@ -265,6 +272,8 @@ class Payoutproof_Reconciler {
 		$resolver->prime( $this->order_bearing( $txns, $map ) );
 
 		foreach ( $groups as $currency => $rows ) {
+			[ $rows, $orders ] = $this->separate_tax( $resolver, $rows, $map, (string) $currency );
+
 			$je       = $builder->build_activity( $rows );
 			$failures = array();
 
@@ -277,6 +286,10 @@ class Payoutproof_Reconciler {
 			if ( $je['unmapped'] ) {
 				$failures[] = '(4) unmapped transaction types: ' . implode( ', ', $je['unmapped'] );
 			}
+
+			$inv = new Payoutproof_Invariants();
+			$inv->tax_split( $rows, $je['lines'] );
+			$failures = array_merge( $failures, $inv->failures() );
 
 			$results[] = array(
 				'kind'      => 'activity',
@@ -317,7 +330,8 @@ class Payoutproof_Reconciler {
 				'pass_through' => 0 === (int) $je['sum_net'] && count( $rows ) > 0,
 				'ok'        => empty( $failures ),
 				'failures'  => $failures,
-				'orders'    => $this->match_orders( $resolver, $this->order_bearing( $rows, $map ), $map ),
+				'orders'    => $orders,
+				'tax_unseparated' => $this->unseparated( $orders ),
 			);
 
 			$all_ok = $all_ok && empty( $failures );
@@ -371,16 +385,51 @@ class Payoutproof_Reconciler {
 	}
 
 	/**
+	 * Put each order-bearing row's sales tax on its transaction, and on the
+	 * order row the screen draws.
+	 *
+	 * @param array<int,array<string,mixed>> $txns
+	 * @param array<string,string>           $map
+	 * @return array{0:array<int,array<string,mixed>>,1:array<int,array<string,mixed>>} transactions, order rows
+	 */
+	private function separate_tax( Payoutproof_Order_Resolver $resolver, array $txns, array $map, string $currency ): array {
+		$bearing = $this->order_bearing( $txns, $map );
+		$rows    = $this->match_orders( $resolver, $bearing, $map );
+		$split   = new Payoutproof_Tax_Split( $resolver );
+
+		foreach ( array_keys( $bearing ) as $i => $key ) {
+			$booked = strtolower( trim( (string) ( $txns[ $key ]['currency'] ?? '' ) ) );
+			$found  = $split->of( $rows[ $i ], '' === $booked ? $currency : $booked );
+
+			$rows[ $i ]['tax']        = $found['tax'];
+			$rows[ $i ]['tax_reason'] = $found['reason'];
+
+			if ( '' !== $found['reason'] ) {
+				$txns[ $key ]['pp_tax_unknown'] = true;
+			} else {
+				$txns[ $key ]['pp_tax'] = $found['tax'];
+			}
+		}
+
+		return array( $txns, $rows );
+	}
+
+	/** @param array<int,array<string,mixed>> $orders */
+	private function unseparated( array $orders ): int {
+		return count( array_filter( $orders, static fn( $row ) => '' !== $row['tax_reason'] ) );
+	}
+
+	/**
+	 * Keys are the transactions' own, so a result can be put back on its row.
+	 *
 	 * @param array<int,array<string,mixed>> $txns
 	 * @param array<string,string>           $map  type => bucket
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function order_bearing( array $txns, array $map ): array {
-		return array_values(
-			array_filter(
-				$txns,
-				static fn( $txn ): bool => in_array( $map[ (string) ( $txn['type'] ?? '' ) ] ?? '', self::ORDER_BUCKETS, true )
-			)
+		return array_filter(
+			$txns,
+			static fn( $txn ): bool => in_array( $map[ (string) ( $txn['type'] ?? '' ) ] ?? '', self::ORDER_BUCKETS, true )
 		);
 	}
 
@@ -480,6 +529,8 @@ class Payoutproof_Reconciler {
 		// Transient keys cap at 172 chars; hash the variable part so a long
 		// payout id or date range can never silently truncate into a
 		// collision with another entry.
-		return $this->prefix() . $kind . '_' . substr( md5( $suffix ), 0, 12 );
+		// The version is in the key so an update never draws a journal the
+		// previous one built.
+		return $this->prefix() . $kind . '_' . substr( md5( PAYOUTPROOF_VERSION . '|' . $suffix ), 0, 12 );
 	}
 }

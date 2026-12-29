@@ -62,9 +62,13 @@ class Payoutproof_Account_Map {
 		$this->map        = array();
 
 		foreach ( self::BUCKETS as $bucket => [$label, $default, $balance] ) {
+			// A saved chart with no sales tax code stays without one: the tax
+			// line warns instead of posting to a code nobody chose.
+			$fallback = 'TAX' === $bucket && $this->configured ? '' : $default;
+
 			$this->map[ $bucket ] = isset( $stored[ $bucket ] ) && '' !== trim( (string) $stored[ $bucket ] )
 				? trim( (string) $stored[ $bucket ] )
-				: $default;
+				: $fallback;
 		}
 	}
 
@@ -136,5 +140,9 @@ class Payoutproof_Account_Map {
 
 		$this->map        = array_merge( $this->map, $clean );
 		$this->configured = ! empty( $clean );
+
+		if ( $this->configured && ! isset( $clean['TAX'] ) && isset( $codes['TAX'] ) ) {
+			$this->map['TAX'] = '';
+		}
 	}
 }

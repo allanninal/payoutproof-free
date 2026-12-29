@@ -4,7 +4,7 @@ Tags: woocommerce, accounting, stripe, paypal, reconciliation
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.5.2
+Stable tag: 0.5.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,7 @@ Payoutproof decomposes the payout, matches each part to its order, and gives you
 * **Nothing to paste, for most stores.** Payoutproof reads the credentials your gateway already holds and proves they work before claiming anything. It knows where to look in the official Stripe and PayPal gateways, WooPayments, Payment Plugins for Stripe and for PayPal, FunnelKit, and ThemeHigh. You can enter a restricted read-only key instead if you prefer.
 * **PayPal, reconciled by period.** PayPal has no payouts — money accumulates in a balance and you withdraw when you choose — so Payoutproof proves the period instead: opening balance, every fee and transaction, withdrawals on their own line, closing balance. Payoutproof reads the credentials from the official PayPal plugin and from Payment Plugins for PayPal; enter a pair by hand only if you use something else.
 * **Several currencies in one month.** A period that settles in more than one currency becomes one journal per currency, rather than a single entry that balances and means nothing.
+* **Sales tax on its own line.** Where the order records tax and the payment matches it, revenue is credited without the tax and Sales Tax Payable with it, and refunds take it back. Where it cannot be known, the line says "tax not separated" and why.
 * **Manual payouts handled properly.** They settle nothing in particular, so they post as clearing-account transfers with the period's activity journalled separately — what remains in clearing is money still at your processor.
 * **Each sale shows its order.** Under every journal, each sale, refund and dispute lists the order it came from, linked to that order, with how it was found. When nothing proves a match it says "no order found", and a match that cannot be confirmed is marked probable, not exact: the amount, currency or site differs, the order records another payment, or order numbers are not order ids. Stripe's own metadata is read first, so orders whose payment link was never written are still found.
 * **Refunds become refundable again** (paid edition). The same repair restores the payment link on orders that lost it, which also fixes the admin Refund button.
@@ -149,6 +150,12 @@ One thing to expect: PayPal credentials created by a checkout plugin usually can
 
 Yes, and it is one of the few tools that can. WooPayments never exposes Stripe API keys to the merchant, which means external accounting services cannot reach it at all. Payoutproof runs inside WordPress and reads WooPayments data directly. Orders are matched by the payment id recorded on the order. The order reference in the WooPayments transaction report is shown as exact only when the amount and currency also agree with the order, and as probable otherwise, including for converted currencies.
 
+= How is sales tax handled? =
+
+The tax comes from the WooCommerce order behind each sale, including shipping and fee tax, and only when the match is exact, the order is in the same currency as the payment, and the charge is for the order total. It then posts to Sales Tax Payable instead of revenue. A refund takes back the tax WooCommerce recorded on that refund; a refund with no line items takes back the order's tax in proportion, with any odd cent left on revenue. Several such partial refunds, or refunds in different payouts, can leave the tax account a cent out. Payoutproof cannot see that a refunded payment was only partly captured when it was taken in an earlier payout, so check those.
+
+Anything else is marked "tax not separated" and counted. The journal CSV marks every line "Tax Exempt" so that your accounting package imports the figures as they are; its tax return will not pick the sales up from these entries.
+
 = What happens if a payout does not balance? =
 
 It is parked, never posted, and the screen names the check that failed. A journal entry that imports cleanly but is wrong costs far more than one that is missing.
@@ -170,6 +177,14 @@ No. Payoutproof runs entirely inside your WordPress installation and talks only 
 Yes to both. A store part-migrated from Stripe to WooPayments has both, and each is reconciled separately because each settles into its own bank line.
 
 == Changelog ==
+
+= 0.5.3 =
+* Changed: journals now separate sales tax from revenue when the order records it. A sale credits revenue with the amount less tax and Sales Tax Payable with the tax; a refund takes it back, using the tax on the WooCommerce refund or, where that records none, the order's tax in proportion. Both editions.
+* Changed: this also redraws months you have already seen. Months exported before 0.5.3 credited tax to revenue: check what you posted before you export or post the same month again. A refund of a sale you posted before 0.5.3 now debits Sales Tax Payable for tax that was never credited to it.
+* Where the tax cannot be known, nothing is guessed. The amount posts as before and is marked "tax not separated" with the reason: no linked order (or the order was deleted), a match that is not confirmed, an order in another currency than the payment, a charge that differs from the order total (partial capture, deposit, one payment for several orders), a second charge for the same order, refunds that cannot be told apart, or a dispute on a taxed order. Disputes never reverse tax.
+* Set a code for Sales Tax Payable on Chart of accounts. If you cleared that field, the tax line says "no account code set" and the CSV export waits until you set one. A transaction type you code yourself can now be posted to Sales tax payable.
+* The journal CSV has the same six columns. TaxRate stays "Tax Exempt" on every line, so your accounting package does not work tax out again on top; the tax is its own line, and the revenue line's description says how much was taken out. The audit CSV has a new last column, Tax.
+* Because the tax is its own line, a month's journal CSV can have up to two more lines per journal. The limit of 300 lines per file is unchanged.
 
 = 0.5.2 =
 * Fixed: amounts in Bahraini, Jordanian, Kuwaiti, Omani and Tunisian dinars (BHD, JOD, KWD, OMR, TND) were shown and exported ten times too large. They now have three decimal places. If you posted or imported figures in one of these currencies from an earlier version, check those entries and correct them. If your accounting package only takes two decimal places, check the amounts after you import.

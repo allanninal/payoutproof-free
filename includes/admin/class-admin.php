@@ -174,7 +174,7 @@ class Payoutproof_Admin {
 		// Reconcile everything first. A merchant's first question is "is
 		// anything wrong?", and that cannot be answered a row at a time.
 		$sections = array();
-		$totals   = array( 'value' => 0, 'currency' => '', 'count' => 0, 'parked' => 0 );
+		$totals   = array( 'value' => 0, 'currency' => '', 'count' => 0, 'parked' => 0, 'untaxed' => 0 );
 
 		foreach ( $accounts as $account ) {
 			$rec     = new Payoutproof_Reconciler( $account['adapter'], $account['account_id'] );
@@ -191,6 +191,7 @@ class Payoutproof_Admin {
 				++$totals['count'];
 				$totals['value']   += (int) $entry['amount'];
 				$totals['currency'] = $totals['currency'] ?: $entry['currency'];
+				$totals['untaxed'] += (int) ( $entry['tax_unseparated'] ?? 0 );
 
 				if ( ! $entry['ok'] ) {
 					++$totals['parked'];
@@ -238,6 +239,15 @@ class Payoutproof_Admin {
 				? __( 'needs attention', 'payoutproof' )
 				: __( 'all balanced', 'payoutproof' )
 		);
+
+		if ( $t['untaxed'] > 0 ) {
+			$this->stat(
+				__( 'Tax not separated', 'payoutproof' ),
+				(string) $t['untaxed'],
+				'',
+				_n( 'transaction', 'transactions', $t['untaxed'], 'payoutproof' )
+			);
+		}
 
 		echo '</div>';
 	}
@@ -485,9 +495,47 @@ class Payoutproof_Admin {
 		}
 
 		$this->journal_table( $entry['lines'], $entry['debits'], $entry['credits'], $entry['currency'], $map );
+		$this->tax_notes( $entry, $map );
 		$this->orders_table( $entry['orders'] ?? array(), $entry['currency'] );
 
 		echo '</div>';
+	}
+
+	/**
+	 * What the merchant has to know about the sales tax in one journal: that
+	 * its line has nowhere to post, and how much could not be separated.
+	 *
+	 * @param array<string,mixed> $entry
+	 */
+	private function tax_notes( array $entry, Payoutproof_Account_Map $map ): void {
+		if ( '' === $map->code( 'TAX' ) && in_array( 'TAX', array_column( $entry['lines'], 'bucket' ), true ) ) {
+			echo '<div class="notice notice-warning inline ll-tax-code"><p>';
+			esc_html_e( 'No account code set for Sales Tax Payable. Set it on the Chart of accounts tab before you post this entry.', 'payoutproof' );
+
+			if ( self::paid() ) {
+				echo ' ';
+				esc_html_e( 'The CSV export is refused until you do.', 'payoutproof' );
+			}
+
+			echo '</p></div>';
+		}
+
+		$n = (int) ( $entry['tax_unseparated'] ?? 0 );
+
+		if ( $n > 0 ) {
+			echo '<p class="ll-orders-note ll-check ll-tax-note">' . esc_html(
+				sprintf(
+					/* translators: %d: number of transactions */
+					_n(
+						'Sales tax not separated on %d transaction. Its whole amount posts to the line it came from. The list below says why.',
+						'Sales tax not separated on %d transactions. Their whole amounts post to the lines they came from. The list below says why.',
+						$n,
+						'payoutproof'
+					),
+					$n
+				)
+			) . '</p>';
+		}
 	}
 
 	/** More rows than this and the page stops being something a person reads. */
@@ -528,10 +576,22 @@ class Payoutproof_Admin {
 			)
 		) . '</p>';
 
+		$reasons = array(
+			'no_order'        => __( 'no linked order', 'payoutproof' ),
+			'unconfirmed'     => __( 'order match not confirmed', 'payoutproof' ),
+			'currency'        => __( 'order is in another currency', 'payoutproof' ),
+			'amount'          => __( 'charge differs from the order total', 'payoutproof' ),
+			'again'           => __( 'another charge already carried this order’s tax', 'payoutproof' ),
+			'refunds_differ'  => __( 'refunds of this amount carry different tax', 'payoutproof' ),
+			'more_than_order' => __( 'refunds come to more than the order', 'payoutproof' ),
+			'dispute'         => __( 'dispute, adjust tax yourself if you reclaim it', 'payoutproof' ),
+		);
+
 		echo '<table class="ll-orders"><thead><tr>';
 		echo '<th>' . esc_html__( 'Transaction', 'payoutproof' ) . '</th>';
 		echo '<th>' . esc_html__( 'Type', 'payoutproof' ) . '</th>';
 		echo '<th class="ll-num">' . esc_html__( 'Amount', 'payoutproof' ) . '</th>';
+		echo '<th class="ll-num">' . esc_html__( 'Sales tax', 'payoutproof' ) . '</th>';
 		echo '<th>' . esc_html__( 'Order', 'payoutproof' ) . '</th>';
 		echo '<th>' . esc_html__( 'Matched by', 'payoutproof' ) . '</th>';
 		echo '</tr></thead><tbody>';
@@ -541,6 +601,13 @@ class Payoutproof_Admin {
 			printf( '<td><code>%s</code></td>', esc_html( $row['ref'] ) );
 			printf( '<td>%s</td>', esc_html( $kinds[ $row['bucket'] ] ?? $row['bucket'] ) );
 			printf( '<td class="ll-num">%s</td>', esc_html( Payoutproof_Money::decimal( (int) $row['amount'], $currency ) ) );
+
+			if ( '' !== $row['tax_reason'] ) {
+				/* translators: %s: why the sales tax could not be separated */
+				printf( '<td class="ll-num ll-check">%s</td>', esc_html( sprintf( __( 'Not separated: %s', 'payoutproof' ), $reasons[ $row['tax_reason'] ] ?? $row['tax_reason'] ) ) );
+			} else {
+				printf( '<td class="ll-num">%s</td>', esc_html( Payoutproof_Money::decimal( (int) $row['tax'], $currency ) ) );
+			}
 
 			if ( null === $row['order_id'] ) {
 				printf( '<td class="ll-orphan">%s</td>', esc_html__( 'no order found', 'payoutproof' ) );
@@ -608,12 +675,17 @@ class Payoutproof_Admin {
 		foreach ( $lines as $line ) {
 			$code = $map->code( (string) ( $line['bucket'] ?? '' ) );
 
+			$mark = '';
+
+			if ( '' === $code ) {
+				$mark = '<span class="ll-code ll-check">' . esc_html__( 'no account code set', 'payoutproof' ) . '</span>';
+			} elseif ( null !== $code ) {
+				$mark = '<span class="ll-code">' . esc_html( $code ) . '</span>';
+			}
+
 			echo '<tr>';
-			printf(
-				'<td>%s%s</td>',
-				esc_html( $this->line_label( $line ) ),
-				$code ? '<span class="ll-code">' . esc_html( $code ) . '</span>' : ''
-			);
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $mark is built from escaped parts above.
+			printf( '<td>%s%s</td>', esc_html( $this->line_label( $line ) ), $mark );
 			printf( '<td><span class="ll-src">%s</span></td>', esc_html( $line['source'] ) );
 			printf(
 				'<td class="ll-num">%s</td>',
@@ -789,6 +861,7 @@ class Payoutproof_Admin {
 
 				echo '<div style="padding:14px 18px">';
 				$this->journal_table( $entry['lines'], $entry['debits'], $entry['credits'], $entry['currency'], $map );
+				$this->tax_notes( $entry, $map );
 				$this->orders_table( $entry['orders'] ?? array(), $entry['currency'] );
 				echo '</div></div>';
 			}

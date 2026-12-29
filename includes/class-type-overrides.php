@@ -58,6 +58,7 @@ final class Payoutproof_Type_Overrides {
 		return array(
 			'SALES'    => 'Revenue',
 			'REFUNDS'  => 'Contra-revenue',
+			'TAX'      => 'Sales tax payable',
 			'DISPUTES' => 'Chargebacks and dispute fees',
 			'PLATFORM' => 'Processing and platform fees',
 			'FX'       => 'Currency gain or loss',

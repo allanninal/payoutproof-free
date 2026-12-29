@@ -21,6 +21,11 @@
  *   hence              debits == credits            ... invariant (2)
  *
  * So if (2) fails while (1) holds, the bug is in this class, not in the data.
+ *
+ * Sales tax moves part of a sale or refund from its own line to the tax
+ * account. It changes no total, so the algebra above is unaffected. The figure
+ * arrives on the transaction as 'pp_tax' (see Payoutproof_Tax_Split);
+ * 'pp_tax_unknown' marks one whose tax could not be read.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -29,13 +34,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Payoutproof_Journal_Builder {
 
+	/** Buckets whose amounts can contain sales tax, and what to call one row of each. */
+	private const TAXED = array( 'SALES' => 'sale', 'REFUNDS' => 'refund' );
+
 	/** @param array<string,string> $map type => bucket */
 	public function __construct( private array $map ) {}
 
 	/**
 	 * @param array<int,array<string,mixed>> $transactions
 	 * @return array{
-	 *   lines:array<int,array{bucket:string,account:string,source:string,debit:int,credit:int}>,
+	 *   lines:array<int,array{bucket:string,account:string,source:string,debit:int,credit:int,tax?:int,split?:bool}>,
 	 *   debits:int, credits:int, sum_net:int, unmapped:array<int,string>,
 	 *   buckets:array<string,array{amount:int,fee:int,n:int}>
 	 * }
@@ -64,7 +72,13 @@ final class Payoutproof_Journal_Builder {
 				continue;
 			}
 
-			$buckets[ $bucket ]['amount'] = ( $buckets[ $bucket ]['amount'] ?? 0 ) + (int) ( $txn['amount'] ?? 0 );
+			$tax = isset( self::TAXED[ $bucket ] ) ? (int) ( $txn['pp_tax'] ?? 0 ) : 0;
+
+			$buckets[ $bucket ]['amount'] = ( $buckets[ $bucket ]['amount'] ?? 0 ) + (int) ( $txn['amount'] ?? 0 ) - $tax;
+			$buckets[ $bucket ]['tax']    = ( $buckets[ $bucket ]['tax'] ?? 0 ) + $tax;
+			$buckets[ $bucket ]['tax_n']  = ( $buckets[ $bucket ]['tax_n'] ?? 0 ) + ( $tax ? 1 : 0 );
+
+			$buckets[ $bucket ]['unknown'] = ( $buckets[ $bucket ]['unknown'] ?? 0 ) + ( empty( $txn['pp_tax_unknown'] ) ? 0 : 1 );
 			$buckets[ $bucket ]['fee']    = ( $buckets[ $bucket ]['fee'] ?? 0 ) + (int) ( $txn['fee'] ?? 0 );
 			$buckets[ $bucket ]['n']      = ( $buckets[ $bucket ]['n'] ?? 0 ) + 1;
 
@@ -84,12 +98,14 @@ final class Payoutproof_Journal_Builder {
 		foreach ( $buckets as $name => $b ) {
 			$amount = (int) $b['amount'];
 			$fee    = (int) $b['fee'];
+			$source = $b['n'] . ' txn' . ( $b['unknown'] ? ', tax not separated on ' . $b['unknown'] : '' );
+			$extra  = $b['tax'] ? array( 'tax' => (int) $b['tax'] ) : array();
 
 			if ( $amount > 0 ) {
-				$lines[]  = $this->line( $name, $name, $b['n'] . ' txn', 0, $amount );
+				$lines[]  = $this->line( $name, $name, $source, 0, $amount ) + $extra;
 				$credits += $amount;
 			} elseif ( $amount < 0 ) {
-				$lines[] = $this->line( $name, $name, $b['n'] . ' txn', -$amount, 0 );
+				$lines[] = $this->line( $name, $name, $source, -$amount, 0 ) + $extra;
 				$debits += -$amount;
 			}
 
@@ -105,6 +121,28 @@ final class Payoutproof_Journal_Builder {
 				$lines[]    = $this->line( $fee_bucket, $name . ' fees', 'bt.fee', $fee, 0 );
 				$debits    += $fee;
 			}
+		}
+
+		// Sales and refunds are posted separately, so a period with both shows
+		// what was charged and what was given back rather than only the net.
+		foreach ( self::TAXED as $name => $noun ) {
+			$tax = (int) ( $buckets[ $name ]['tax'] ?? 0 );
+
+			if ( 0 === $tax ) {
+				continue;
+			}
+
+			$n       = (int) $buckets[ $name ]['tax_n'];
+			$lines[] = $this->line(
+				'TAX',
+				Payoutproof_Account_Map::default_label( 'TAX' ),
+				'tax on ' . $n . ' ' . $noun . ( 1 === $n ? '' : 's' ),
+				max( 0, -$tax ),
+				max( 0, $tax )
+			) + array( 'split' => true );
+
+			$debits  += max( 0, -$tax );
+			$credits += max( 0, $tax );
 		}
 
 		return array(
