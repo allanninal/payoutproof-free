@@ -3,7 +3,7 @@
 /**
  * Plugin Name:       Payoutproof Reconciliation for WooCommerce
  * Description:       Turns payment-processor payouts into accounting journal entries that balance to the cent against the bank deposit.
- * Version:           0.5.1
+ * Version:           0.5.2
  * Plugin URI:        https://www.allanninal.dev/payoutproof/
  * Author:            Allan Ninal
  * Author URI:        https://allanninal.dev
@@ -41,7 +41,7 @@ if ( defined( 'PAYOUTPROOF_VERSION' ) ) {
     }
     return;
 }
-define( 'PAYOUTPROOF_VERSION', '0.5.1' );
+define( 'PAYOUTPROOF_VERSION', '0.5.2' );
 define( 'PAYOUTPROOF_FILE', __FILE__ );
 define( 'PAYOUTPROOF_PATH', plugin_dir_path( __FILE__ ) );
 /**
@@ -134,6 +134,7 @@ if ( payoutproof_fs() && !payoutproof_fs()->is_premium() ) {
  * declared here; the paid ones are in premium/ and are loaded from
  * plugins_loaded, after the licence has been checked.
  */
+require_once PAYOUTPROOF_PATH . 'includes/class-months.php';
 require_once PAYOUTPROOF_PATH . 'includes/class-money.php';
 // After Money: the PayPal client converts decimal strings to minor units and
 // asks Money which currencies have no minor unit to convert to.

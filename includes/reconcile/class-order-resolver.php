@@ -187,7 +187,7 @@ class Payoutproof_Order_Resolver {
 			if ( ! $order ) {
 				continue;
 			}
-			if ( (int) round( (float) $order->get_total() * 100 ) === abs( $amount_minor ) ) {
+			if ( Payoutproof_Money::to_minor( (float) $order->get_total(), $currency ) === abs( $amount_minor ) ) {
 				$hits[] = (int) $oid;
 			}
 		}
@@ -309,13 +309,7 @@ class Payoutproof_Order_Resolver {
 				return true;
 			}
 
-			if ( in_array( $currency, array( 'BHD', 'JOD', 'KWD', 'OMR', 'TND' ), true ) ) {
-				$factor = 1000;
-			} else {
-				$factor = Payoutproof_Money::is_zero_decimal( $currency ) ? 1 : 100;
-			}
-
-			if ( (int) round( (float) $order->get_total() * $factor ) !== (int) $payment['amount'] ) {
+			if ( Payoutproof_Money::to_minor( (float) $order->get_total(), $currency ) !== (int) $payment['amount'] ) {
 				return true;
 			}
 		}

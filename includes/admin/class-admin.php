@@ -795,15 +795,14 @@ class Payoutproof_Admin {
 		}
 	}
 
-	private function month_picker( string $current ): void {
+	private function month_picker( string $current, ?int $now = null ): void {
 		echo '<form method="get" class="ll-months">';
 		echo '<input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '">';
 		echo '<input type="hidden" name="tab" value="activity">';
 		echo '<label for="ll-month" class="screen-reader-text">' . esc_html__( 'Month', 'payoutproof' ) . '</label>';
 		echo '<select name="month" id="ll-month">';
 
-		for ( $i = 0; $i < 12; $i++ ) {
-			$m = gmdate( 'Y-m', (int) strtotime( "-{$i} months" ) );
+		foreach ( Payoutproof_Months::recent( 12, $now ) as $m ) {
 			printf(
 				'<option value="%s"%s>%s</option>',
 				esc_attr( $m ),

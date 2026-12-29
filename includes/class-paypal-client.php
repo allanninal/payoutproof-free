@@ -386,7 +386,8 @@ class Payoutproof_PayPal_Client {
 	}
 
 	/**
-	 * "29.00" -> 2900, and "29" -> 29 for a zero-decimal currency.
+	 * "29.00" -> 2900, "29" -> 29 for a zero-decimal currency, and "5.120" ->
+	 * 5120 for a three-decimal one.
 	 *
 	 * Done as string arithmetic rather than (int) round( $v * 100 ), because
 	 * floating point turns 1.15 into 114 often enough to matter on a ledger
@@ -397,17 +398,12 @@ class Payoutproof_PayPal_Client {
 		$neg   = str_starts_with( $value, '-' );
 		$value = ltrim( $value, '+-' );
 
-		if ( Payoutproof_Money::is_zero_decimal( $currency ) ) {
-			$minor = (int) preg_replace( '/\D/', '', explode( '.', $value )[0] ?: '0' );
+		$places = Payoutproof_Money::exponent( $currency );
+		$parts  = explode( '.', $value );
+		$whole  = (int) preg_replace( '/\D/', '', $parts[0] ?: '0' );
+		$frac   = str_pad( substr( preg_replace( '/\D/', '', $parts[1] ?? '' ), 0, $places ), $places, '0' );
 
-			return $neg ? -$minor : $minor;
-		}
-
-		$parts = explode( '.', $value );
-		$whole = (int) preg_replace( '/\D/', '', $parts[0] ?: '0' );
-		$frac  = str_pad( substr( preg_replace( '/\D/', '', $parts[1] ?? '' ), 0, 2 ), 2, '0' );
-
-		$minor = $whole * 100 + (int) $frac;
+		$minor = $whole * ( 10 ** $places ) + (int) $frac;
 
 		return $neg ? -$minor : $minor;
 	}
